@@ -5,9 +5,120 @@ export class GameAudio {
     this.ctx = null;
     this.master = null;
     this.engine = null;
+    this.voices = [];
+    this.voiceWarned = false;
+    this.loadVoices();
+  }
+
+  loadVoices() {
+    try {
+      const synth = window.speechSynthesis;
+      if (!synth || !window.SpeechSynthesisUtterance) return;
+      const grab = () => {
+        const list = synth.getVoices ? synth.getVoices() : [];
+        if (list && list.length) this.voices = list;
+      };
+      grab();
+      if (!this.voices.length && !this.voiceWarned) {
+        this.voiceWarned = true;
+        synth.addEventListener && synth.addEventListener('voiceschanged', grab);
+        synth.onvoiceschanged = grab;
+      }
+    } catch {
+      this.voices = [];
+    }
+  }
+
+  pickVoice() {
+    if (!this.voices.length) this.loadVoices();
+    const list = this.voices;
+    if (!list.length) return null;
+    const prefer = [
+      /google uk english male/i, /microsoft ryan/i, /microsoft guy/i, /daniel/i, /alex/i,
+      /google us english/i, /en-GB/i, /microsoft david/i, /fred/i, /karen/i, /moira/i, /tessa/i,
+      /samantha/i, /female/i, /english/i,
+    ];
+    for (const re of prefer) {
+      const v = list.find((x) => re.test(x.name || '') || re.test(x.lang || ''));
+      if (v) return v;
+    }
+    return list.find((x) => /^en/i.test(x.lang || '')) || list[0];
+  }
+
+  // Energetic co-driver pacenote via SpeechSynthesis, with a cute beep fallback.
+  callout(text) {
+    const msg = String(text || '');
+    if (!msg) return false;
+    try {
+      const synth = window.speechSynthesis;
+      const Utter = window.SpeechSynthesisUtterance;
+      if (synth && Utter) {
+        if (!this.voices.length) this.loadVoices();
+        const voice = this.pickVoice();
+        if (synth.speaking || synth.pending) synth.cancel();
+        const u = new Utter(msg);
+        if (voice) { u.voice = voice; u.lang = voice.lang || 'en-GB'; }
+        else u.lang = 'en-GB';
+        u.rate = 1.18;
+        u.pitch = 1.05;
+        u.volume = 1.0;
+        let failed = false;
+        u.onerror = () => {
+          if (!failed) {
+            failed = true;
+            this.pacenoteTone(msg);
+          }
+        };
+        this.beep(1180, 0.035, 0.035, 'square');
+        synth.speak(u);
+        if (voice) return true;
+        // no installed voice: speak() may silently no-op, so play the tone fallback too
+        this.pacenoteTone(msg);
+        return false;
+      }
+    } catch {
+      /* fall through to tone fallback */
+    }
+    this.pacenoteTone(msg);
+    return false;
+  }
+
+  stopVoice() {
+    try {
+      const synth = window.speechSynthesis;
+      if (synth && (synth.speaking || synth.pending)) synth.cancel();
+    } catch {
+      /* optional */
+    }
+  }
+
+  pacenoteTone(text) {
+    const t = String(text || '').toLowerCase();
+    const later = (freq, dur, vol, delay) => this.beep(freq, dur, vol, 'triangle', delay);
+    if (t.includes('jump')) {
+      later(520, 0.07, 0.09, 0);
+      later(900, 0.13, 0.1, 0.075);
+    } else if (t.includes('hairpin')) {
+      later(780, 0.07, 0.09, 0);
+      later(520, 0.07, 0.09, 0.07);
+      later(340, 0.14, 0.09, 0.14);
+    } else if (t.includes('drop')) {
+      later(640, 0.06, 0.09, 0);
+      later(430, 0.06, 0.09, 0.06);
+      later(280, 0.14, 0.09, 0.12);
+    } else if (t.includes('finish')) {
+      later(700, 0.08, 0.09, 0);
+      later(980, 0.16, 0.1, 0.085);
+    } else {
+      const right = t.includes('right');
+      const pitch = right ? 680 : t.includes('left') ? 460 : 560;
+      const n = t.includes('caution') ? 3 : 1;
+      for (let i = 0; i < n; i++) later(pitch - i * 55, 0.065, 0.085, i * 0.07);
+    }
   }
 
   unlock() {
+    this.loadVoices();
     try {
       if (!this.ctx) {
         const AC = window.AudioContext || window.webkitAudioContext;

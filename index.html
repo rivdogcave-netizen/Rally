@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
   <meta name="theme-color" content="#0b1016">
-  <meta name="description" content="Ridgeline Rally — a simple pixelated low-poly 3D rally game. One car, one gravel forest stage, one clock.">
-  <title>Ridgeline Rally — Low-Poly Forest Time Attack</title>
+  <meta name="description" content="Ridgeline Rally — a pixelated low-poly 3D rally game with random forest stages, three rally cars, co-driver pacenotes and gravel forest racing.">
+  <title>Ridgeline Rally — Random Forest Stages &amp; Three Rally Cars</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230b1016'/%3E%3Cpath d='M4 4h20l4 4v20H4z' fill='%23ffc93c'/%3E%3Ctext x='16' y='22' font-family='monospace' font-size='14' font-weight='bold' text-anchor='middle' fill='%2317130a'%3ERR%3C/text%3E%3C/svg%3E">
   <link rel="preload" href="./assets/fonts/press-start-2p.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./assets/fonts/silkscreen-700.woff2" as="font" type="font/woff2" crossorigin>
@@ -22,7 +22,7 @@
         <div class="brand-badge big">RR</div>
         <h1 class="brand-title">RIDGELINE <span>RALLY</span></h1>
         <div class="loading-bar"><div id="loading-fill"></div></div>
-        <p id="loading-text" class="loading-text">BUILDING STAGE…</p>
+        <p id="loading-text" class="loading-text">GENERATING STAGE…</p>
       </div>
     </section>
 
@@ -37,17 +37,34 @@
       </header>
 
       <div class="menu-card panel">
-        <span class="menu-tag">STAGE 01 · ONE CAR · ONE ROAD</span>
-        <h2 class="menu-stage-name">BLACKPINE FOREST</h2>
-        <p class="menu-blurb">A fast gravel forest run with sweeping corners and two crest jumps. Smooth is fast — slide a little and beat the clock.</p>
-        <div class="menu-meta">
-          <span>1.31 KM</span>
-          <span>GRAVEL</span>
-          <span>2 JUMPS</span>
+        <span class="menu-tag">RANDOM STAGE · NEW ROUTE EVERY RUN</span>
+        <h2 id="menu-stage-name" class="menu-stage-name">BLACKPINE FOREST</h2>
+        <p id="menu-blurb" class="menu-blurb">A freshly generated forest route — fresh corners, crests and jumps every time.</p>
+        <div id="menu-meta" class="menu-meta">
+          <span>-- KM</span><span>GRAVEL</span><span>-- CORNERS</span><span>-- JUMPS</span>
         </div>
+
+        <div id="car-select" class="car-select" role="radiogroup" aria-label="Choose your rally car">
+          <button type="button" class="car-option" data-car="rwd" role="radio" aria-checked="true">
+            <span class="car-class">RWD</span>
+            <b>VULPINE RS</b>
+            <small>Loose tail · big drifts</small>
+          </button>
+          <button type="button" class="car-option" data-car="fwd" role="radio" aria-checked="false">
+            <span class="car-class">FWD</span>
+            <b>SPARROW GTI</b>
+            <small>Planted · pointy hatch</small>
+          </button>
+          <button type="button" class="car-option" data-car="awd" role="radio" aria-checked="false">
+            <span class="car-class">AWD</span>
+            <b>NORTHSTAR 4</b>
+            <small>All-wheel grip monster</small>
+          </button>
+        </div>
+
         <button id="start-btn" class="btn btn-primary" type="button">START STAGE</button>
         <p class="menu-best-line">BEST TIME <b id="menu-best">--:--.--</b></p>
-        <p id="menu-hint" class="menu-hint">ARROWS / WASD TO DRIVE · ENTER TO START</p>
+        <p id="menu-hint" class="menu-hint">ARROWS / WASD TO DRIVE · SPACE HANDBRAKE · ENTER TO START</p>
       </div>
     </section>
 
@@ -55,8 +72,8 @@
     <section id="hud" class="hud" aria-label="Race HUD">
       <div class="hud-top">
         <div class="hud-block hud-stage">
-          <span class="hud-kicker">STAGE 01</span>
-          <b>BLACKPINE FOREST</b>
+          <span class="hud-kicker">STAGE · RANDOM</span>
+          <b id="hud-stage-name">BLACKPINE FOREST</b>
         </div>
         <div class="hud-block hud-timer">
           <span class="hud-kicker">TIME</span>
@@ -70,6 +87,15 @@
       <div class="hud-progress" aria-hidden="true">
         <i id="hud-progress-fill"></i>
         <span id="hud-progress-dot"></span>
+      </div>
+      <div class="hud-status-row">
+        <div class="hud-damage" aria-label="Car damage">
+          <span>DMG</span>
+          <div class="hud-damage-bar"><i id="hud-damage-fill"></i></div>
+          <b id="hud-damage-text">0%</b>
+        </div>
+        <div id="hud-callout" class="hud-callout" aria-live="polite"></div>
+        <div id="hud-offroad" class="hud-offroad">OFF TRACK</div>
       </div>
       <div class="hud-speed"><strong id="hud-speed">0</strong><span>KM/H</span></div>
     </section>
@@ -90,6 +116,7 @@
         </button>
       </div>
       <div class="touch-pedals">
+        <button type="button" class="touch-btn touch-handbrake" data-touch="handbrake" aria-label="Handbrake">HAND<br>BRAKE</button>
         <button type="button" class="touch-btn touch-brake" data-touch="brake" aria-label="Brake or reverse">BRAKE</button>
         <button type="button" class="touch-btn touch-gas" data-touch="gas" aria-label="Accelerate">GAS</button>
       </div>
@@ -103,8 +130,8 @@
         <span class="finish-label">YOUR TIME</span>
         <div id="finish-time" class="finish-time">0:00.00</div>
         <div id="finish-best" class="finish-best">BEST --:--.--</div>
-        <button id="retry-btn" class="btn btn-primary" type="button">DRIVE AGAIN</button>
-        <p class="finish-hint">ENTER / TAP TO RESTART</p>
+        <button id="retry-btn" class="btn btn-primary" type="button">NEW STAGE</button>
+        <p class="finish-hint">ENTER / TAP TO RESTART WITH A NEW ROUTE</p>
       </div>
     </section>
   </div>
